@@ -1,0 +1,473 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  CXO
+  GRIEVANCE_OFFICER
+}
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+enum UserStatus {
+  INVITED
+  ACTIVE
+  DEACTIVATED
+}
+enum Lang {
+  en
+  hi
+}
+enum NoticeStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+enum ConsentAction {
+  GRANTED
+  WITHDRAWN
+}
+enum Channel {
+  WIDGET
+  PORTAL
+  API
+  DASHBOARD
+}
+enum RequestType {
+  ACCESS
+  CORRECTION
+  COMPLETION
+  UPDATING
+  ERASURE
+  GRIEVANCE
+  NOMINATION
+  WITHDRAWAL
+}
+enum RequestStatus {
+  NEW
+  VERIFYING
+  IN_PROGRESS
+  AWAITING_SYSTEMS
+  COMPLETED
+  REJECTED
+}
+enum TaskStatus {
+  PENDING
+  SENT
+  ACKNOWLEDGED
+  FAILED
+}
+enum MessageKind {
+  TO_PRINCIPAL
+  FROM_PRINCIPAL
+  INTERNAL_NOTE
+}
+enum TemplateOutcome {
+  ACCEPT
+  REJECT
+  INFO
+}
+enum BreachStatus {
+  OPEN
+  CONTAINED
+  BOARD_NOTIFIED
+  PRINCIPALS_NOTIFIED
+  CLOSED
+}
+enum DeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  DEAD
+}
+enum ApiKeyKind {
+  PUBLISHABLE
+  SECRET
+}
+
+model Tenant {
+  id            String       @id @default(uuid())
+  slug          String       @unique
+  name          String
+  status        TenantStatus @default(ACTIVE)
+  plan          String       @default("starter")
+  brandName     String?
+  logoUrl       String?
+  accentHex     String       @default("#C6A15B")
+  supportEmail  String?
+  dpoName       String?
+  dpoEmail      String?
+  defaultLang   Lang         @default(en)
+  createdAt     DateTime     @default(now())
+
+  users         User[]
+  purposes      Purpose[]
+  notices       NoticeVersion[]
+  principals    DataPrincipal[]
+  consentEvents ConsentEvent[]
+  consentStates ConsentState[]
+  systems       ConnectedSystem[]
+  apiKeys       ApiKey[]
+  webhooks      WebhookEndpoint[]
+  requests      Request[]
+  templates     Template[]
+  breaches      Breach[]
+  slaRules      SlaRule[]
+}
+
+model User {
+  id               String         @id @default(uuid())
+  tenantId         String?        // null only for SUPER_ADMIN
+  tenant           Tenant?        @relation(fields: [tenantId], references: [id])
+  email            String         @unique
+  name             String
+  passwordHash     String
+  role             Role
+  status           UserStatus     @default(ACTIVE)
+  preferredLang    Lang           @default(en)
+  lastLoginAt      DateTime?
+  createdAt        DateTime       @default(now())
+  refreshTokens    RefreshToken[]
+  assignedRequests Request[]      @relation("Assignee")
+
+  @@index([tenantId, role])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Purpose {
+  id             String          @id @default(uuid())
+  tenantId       String
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  key            String          // e.g. "marketing" — used by widget/API
+  name           String
+  nameHi         String?
+  description    String
+  descriptionHi  String?
+  dataCategories String[]
+  legalBasis     String          @default("CONSENT")
+  retentionDays  Int?
+  isEssential    Boolean         @default(false) // shown as "always on", not toggleable
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  notices        NoticeVersion[]
+  systems        PurposeSystem[]
+  consentEvents  ConsentEvent[]
+  consentStates  ConsentState[]
+
+  @@unique([tenantId, key])
+}
+
+model NoticeVersion {
+  id            String         @id @default(uuid())
+  tenantId      String
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  purposeId     String
+  purpose       Purpose        @relation(fields: [purposeId], references: [id])
+  lang          Lang
+  version       Int
+  title         String
+  body          String         // markdown
+  status        NoticeStatus   @default(DRAFT)
+  publishedAt   DateTime?
+  retiredAt     DateTime?
+  createdAt     DateTime       @default(now())
+  consentEvents ConsentEvent[]
+
+  @@unique([purposeId, lang, version])
+}
+
+model DataPrincipal {
+  id            String          @id @default(uuid())
+  tenantId      String
+  tenant        Tenant          @relation(fields: [tenantId], references: [id])
+  externalRef   String?         // client's user id, or "anon:<uuid>" from widget
+  emailEnc      String?
+  emailHash     String?
+  phoneEnc      String?
+  phoneHash     String?
+  displayName   String?
+  preferredLang Lang            @default(en)
+  isChild       Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  consentEvents ConsentEvent[]
+  consentStates ConsentState[]
+  requests      Request[]
+  nominees      Nominee[]
+  otpCodes      OtpCode[]
+
+  @@unique([tenantId, emailHash])
+  @@unique([tenantId, externalRef])
+}
+
+model OtpCode {
+  id          String        @id @default(uuid())
+  principalId String
+  principal   DataPrincipal @relation(fields: [principalId], references: [id])
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int           @default(0)
+  usedAt      DateTime?
+  createdAt   DateTime      @default(now())
+}
+
+model ConsentEvent {
+  id              String         @id @default(uuid())
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id])
+  principalId     String
+  principal       DataPrincipal  @relation(fields: [principalId], references: [id])
+  purposeId       String
+  purpose         Purpose        @relation(fields: [purposeId], references: [id])
+  noticeVersionId String?
+  noticeVersion   NoticeVersion? @relation(fields: [noticeVersionId], references: [id])
+  action          ConsentAction
+  channel         Channel
+  ip              String?
+  userAgent       String?
+  createdAt       DateTime       @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([principalId, purposeId])
+}
+
+model ConsentState {
+  id          String        @id @default(uuid())
+  tenantId    String
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  principalId String
+  principal   DataPrincipal @relation(fields: [principalId], references: [id])
+  purposeId   String
+  purpose     Purpose       @relation(fields: [purposeId], references: [id])
+  status      ConsentAction
+  lastEventId String
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([principalId, purposeId])
+  @@index([tenantId, status])
+}
+
+model ConnectedSystem {
+  id         String           @id @default(uuid())
+  tenantId   String
+  tenant     Tenant           @relation(fields: [tenantId], references: [id])
+  name       String
+  type       String           // CRM | DATABASE | EMAIL | ANALYTICS | OTHER
+  ownerTeam  String?
+  ownerEmail String?
+  webhookId  String?
+  webhook    WebhookEndpoint? @relation(fields: [webhookId], references: [id])
+  purposes   PurposeSystem[]
+  tasks      RequestTask[]
+  createdAt  DateTime         @default(now())
+}
+
+model PurposeSystem {
+  purposeId      String
+  systemId       String
+  purpose        Purpose         @relation(fields: [purposeId], references: [id])
+  system         ConnectedSystem @relation(fields: [systemId], references: [id])
+  dataCategories String[]
+
+  @@id([purposeId, systemId])
+}
+
+model ApiKey {
+  id         String     @id @default(uuid())
+  tenantId   String
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  name       String
+  kind       ApiKeyKind
+  prefix     String     // first 12 chars for display, e.g. "pk_live_ab12"
+  keyHash    String     @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime   @default(now())
+}
+
+model WebhookEndpoint {
+  id         String            @id @default(uuid())
+  tenantId   String
+  tenant     Tenant            @relation(fields: [tenantId], references: [id])
+  url        String
+  secretEnc  String
+  events     String[]
+  isActive   Boolean           @default(true)
+  createdAt  DateTime          @default(now())
+  deliveries WebhookDelivery[]
+  systems    ConnectedSystem[]
+}
+
+model WebhookDelivery {
+  id             String          @id @default(uuid())
+  tenantId       String
+  endpointId     String
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id])
+  event          String
+  payload        Json
+  status         DeliveryStatus  @default(PENDING)
+  attempts       Int             @default(0)
+  nextAttemptAt  DateTime        @default(now())
+  lastStatusCode Int?
+  lastError      String?
+  requestTaskId  String?
+  createdAt      DateTime        @default(now())
+
+  @@index([status, nextAttemptAt])
+}
+
+model Request {
+  id            String           @id @default(uuid())
+  tenantId      String
+  tenant        Tenant           @relation(fields: [tenantId], references: [id])
+  code          String           @unique // REQ-<tenantSlug>-000123
+  principalId   String
+  principal     DataPrincipal    @relation(fields: [principalId], references: [id])
+  type          RequestType
+  status        RequestStatus    @default(NEW)
+  channel       Channel
+  subject       String?
+  details       String?
+  payload       Json?            // e.g. correction fields, nominee info, purposeId for withdrawal
+  receivedAt    DateTime         @default(now())
+  dueAt         DateTime
+  verifiedAt    DateTime?
+  assigneeId    String?
+  assignee      User?            @relation("Assignee", fields: [assigneeId], references: [id])
+  remindedAt    DateTime?
+  escalatedAt   DateTime?
+  closedAt      DateTime?
+  outcomeReason String?
+  tasks         RequestTask[]
+  messages      RequestMessage[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, dueAt])
+}
+
+model RequestTask {
+  id             String          @id @default(uuid())
+  requestId      String
+  request        Request         @relation(fields: [requestId], references: [id])
+  systemId       String
+  system         ConnectedSystem @relation(fields: [systemId], references: [id])
+  action         String          // EXPORT | CORRECT | ERASE | STOP_PROCESSING
+  status         TaskStatus      @default(PENDING)
+  acknowledgedAt DateTime?
+  note           String?
+  createdAt      DateTime        @default(now())
+}
+
+model RequestMessage {
+  id         String      @id @default(uuid())
+  requestId  String
+  request    Request     @relation(fields: [requestId], references: [id])
+  kind       MessageKind
+  authorId   String?
+  templateId String?
+  body       String
+  createdAt  DateTime    @default(now())
+}
+
+model Template {
+  id          String          @id @default(uuid())
+  tenantId    String
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  requestType RequestType
+  outcome     TemplateOutcome
+  lang        Lang
+  name        String
+  subject     String
+  body        String          // supports {{principal.name}} {{request.code}} {{request.type}} {{tenant.name}} {{dpo.name}} {{dpo.email}} {{reason}}
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+}
+
+model Nominee {
+  id          String        @id @default(uuid())
+  principalId String
+  principal   DataPrincipal @relation(fields: [principalId], references: [id])
+  nameEnc     String
+  relation    String
+  contactEnc  String
+  createdAt   DateTime      @default(now())
+  revokedAt   DateTime?
+}
+
+model Breach {
+  id                   String        @id @default(uuid())
+  tenantId             String
+  tenant               Tenant        @relation(fields: [tenantId], references: [id])
+  code                 String        @unique // BR-<tenantSlug>-0001
+  title                String
+  description          String
+  discoveredAt         DateTime
+  reportedById         String?
+  dataCategories       String[]
+  principalsAffected   Int           @default(0)
+  status               BreachStatus  @default(OPEN)
+  boardDueAt           DateTime      // discoveredAt + 72h
+  boardNotifiedAt      DateTime?
+  principalsNotifiedAt DateTime?
+  boardDraft           String?
+  principalDraft       String?
+  closedAt             DateTime?
+  createdAt            DateTime      @default(now())
+  events               BreachEvent[]
+}
+
+model BreachEvent {
+  id        String   @id @default(uuid())
+  breachId  String
+  breach    Breach   @relation(fields: [breachId], references: [id])
+  actorId   String?
+  type      String   // CREATED | UPDATED | CONTAINED | DRAFTED | BOARD_NOTIFIED | PRINCIPALS_NOTIFIED | CLOSED | NOTE
+  note      String
+  createdAt DateTime @default(now())
+}
+
+model SlaRule {
+  id          String      @id @default(uuid())
+  tenantId    String
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  requestType RequestType
+  dueDays     Int
+  reminderPct Int         @default(75)
+
+  @@unique([tenantId, requestType])
+}
+
+model AuditEvent {
+  id        BigInt   @id @default(autoincrement())
+  tenantId  String?
+  actorType String   // USER | PRINCIPAL | API_KEY | SYSTEM
+  actorId   String?
+  actorRole String?
+  action    String   // e.g. "request.reply", "consent.withdrawn", "user.role_changed"
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+  prevHash  String
+  hash      String   @unique
+
+  @@index([tenantId, createdAt])
+  @@index([entity, entityId])
+}
