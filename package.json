@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "npm run dev -w @float/web",
     "dev:api": "npm run start:dev -w @float/api",
-    "build": "npm run build -w @float/web && npm run build -w @float/api",
+    "build": "npm run build -w @float/web",
+    "build:api": "npm run build -w @float/api",
     "typecheck": "npm run typecheck -w @float/web && npm run typecheck -w @float/api",
     "lint": "npm run lint -w @float/web",
     "test": "npm run test -w @float/web",
