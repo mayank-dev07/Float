@@ -121,8 +121,9 @@ export function Landing() {
           <div className="space-y-6">
             <Eyebrow>{t('heroEyebrow')}</Eyebrow>
             <h1 className="font-display text-[clamp(38px,6vw,72px)] font-semibold leading-[1.05]">
-              {t('heroTitleA')} <em className="italic text-accent">{t('heroTitleB')}</em>
+              FLOAT PRIVACY
             </h1>
+            <p className="font-display text-[clamp(20px,2.6vw,30px)] italic text-accent">Data privacy management</p>
             <p className="max-w-xl text-lg text-text-2">{t('heroLede')}</p>
             <div className="flex flex-wrap gap-3">
               <LinkButton href="#how" size="lg" variant="secondary">{t('ctaSecondary')}</LinkButton>
