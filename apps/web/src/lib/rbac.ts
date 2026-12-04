@@ -1,28 +1,38 @@
 import { ROLE_HOME, type Role } from '@float/shared';
 
-export type NavItem = { href: string; labelKey: string; icon: string };
+export type NavItem = { href: string; en: string; hi: string; icon: string };
 
-/** Left-rail items per role (plan §7). */
+const item = (href: string, en: string, hi: string, icon: string): NavItem => ({ href, en, hi, icon });
+
+/** Sidebar items per role. SUPER_ADMIN is the Data Principal portal. */
 export const NAV: Record<Role, NavItem[]> = {
   SUPER_ADMIN: [
-    { href: '/app/platform', labelKey: 'overview', icon: 'layout' },
-    { href: '/app/platform/tenants', labelKey: 'tenants', icon: 'building' },
+    item('/app/platform', 'My consents', 'मेरी सहमतियाँ', 'check'),
+    item('/app/platform/notices', 'Notices & purposes', 'सूचनाएँ और उद्देश्य', 'file'),
+    item('/app/platform/requests', 'My requests', 'मेरे अनुरोध', 'inbox'),
+    item('/app/platform/nomination', 'Nomination', 'नामांकन', 'nominee'),
   ],
   ADMIN: [
-    { href: '/app/admin', labelKey: 'overview', icon: 'layout' },
-    { href: '/app/admin/users', labelKey: 'users', icon: 'users' },
+    item('/app/admin', 'Dashboard', 'डैशबोर्ड', 'layout'),
+    item('/app/admin/users', 'Access control', 'पहुँच नियंत्रण', 'users'),
+    item('/app/admin/notices', 'Notice versions', 'सूचना संस्करण', 'file'),
+    item('/app/admin/languages', 'Languages', 'भाषाएँ', 'languages'),
+    item('/app/admin/audit', 'Audit trail', 'ऑडिट ट्रेल', 'history'),
   ],
   CXO: [
-    { href: '/app/cxo', labelKey: 'overview', icon: 'layout' },
-    { href: '/app/cxo/consents', labelKey: 'consents', icon: 'check' },
-    { href: '/app/cxo/requests', labelKey: 'requests', icon: 'inbox' },
-    { href: '/app/cxo/breaches', labelKey: 'breaches', icon: 'alert' },
+    item('/app/cxo', 'Dashboard', 'डैशबोर्ड', 'layout'),
+    item('/app/cxo/requests', 'SLA tracker', 'SLA ट्रैकर', 'inbox'),
+    item('/app/cxo/notices', 'Notice distribution', 'सूचना वितरण', 'file'),
+    item('/app/cxo/consents', 'Consent ledger', 'सहमति बही', 'check'),
+    item('/app/cxo/breaches', 'Breaches', 'उल्लंघन', 'alert'),
+    item('/app/cxo/reports', 'Reports', 'रिपोर्ट', 'report'),
   ],
   GRIEVANCE_OFFICER: [
-    { href: '/app/dpo', labelKey: 'overview', icon: 'layout' },
-    { href: '/app/dpo/requests', labelKey: 'requests', icon: 'inbox' },
-    { href: '/app/dpo/consents', labelKey: 'ledger', icon: 'check' },
-    { href: '/app/dpo/breaches', labelKey: 'breaches', icon: 'alert' },
+    item('/app/dpo', 'Dashboard', 'डैशबोर्ड', 'layout'),
+    item('/app/dpo/requests', 'Ticket queue', 'टिकट कतार', 'inbox'),
+    item('/app/dpo/verification', 'Verification', 'सत्यापन', 'verify'),
+    item('/app/dpo/consents', 'Consent ledger', 'सहमति बही', 'check'),
+    item('/app/dpo/breaches', 'Breaches', 'उल्लंघन', 'alert'),
   ],
 };
 

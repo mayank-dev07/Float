@@ -1,74 +1,55 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { AlertTriangle, Inbox, UserCheck, UserX } from 'lucide-react';
 import Link from 'next/link';
-import { SlaCountdown, StatusBadge } from '@/components/ui/Badge';
-import { GlassCard, KpiRow, KpiTile, PageHeader } from '@/components/ui/Card';
-import { formatDateTime } from '@/lib/format';
-import type { MockRequest } from '@/lib/mock';
-import { useApi, type Page } from '@/lib/query';
-
-const isOpen = (r: MockRequest) => !['COMPLETED', 'REJECTED'].includes(r.status);
+import { Panel, Stat, Stats, Title } from '@/components/dash/kit';
+import { DsrStatusPill, Sla, useDsrName } from '@/components/dash/shared';
+import { DSR, isOpen, isOverdue, OFFICER, useStore, useTr, type DsrType } from '@/lib/store';
 
 export default function DpoHome() {
-  const t = useTranslations();
-  const locale = useLocale();
-  const reqs = useApi<Page<MockRequest>>('/requests');
-  const ledger = useApi<Page<{ id: string; principalName: string; purpose: string; action: string; createdAt: string }>>('/consents');
-
-  const open = (reqs.data?.data ?? []).filter(isOpen);
-  const now = Date.now();
-  const mine = open.filter((r) => r.assignee === 'Priya Sharma').length;
-  const dueToday = open.filter((r) => {
-    const d = new Date(r.dueAt).getTime() - now;
-    return d >= 0 && d < 86_400_000;
-  }).length;
-  const overdue = open.filter((r) => new Date(r.dueAt).getTime() < now).length;
-  const unassigned = open.filter((r) => !r.assignee).length;
-  const awaiting = open.filter((r) => r.status === 'AWAITING_SYSTEMS').length;
+  const tr = useTr();
+  const dsr = useDsrName();
+  const s = useStore()!;
+  const open = s.requests.filter(isOpen);
+  const overdue = open.filter(isOverdue).length;
   const dueSoon = [...open].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).slice(0, 6);
-  const withdrawals = (ledger.data?.data ?? []).filter((e) => e.action === 'WITHDRAWN').slice(0, 5);
 
   return (
     <>
-      <PageHeader eyebrow={t('dpo.eyebrow')} title={t('dpo.title')} />
-      <KpiRow>
-        <KpiTile highlight label={t('dpo.assignedToMe')} value={mine} />
-        <KpiTile label={t('dpo.dueToday')} value={dueToday} />
-        <KpiTile label={t('dpo.overdue')} value={overdue} />
-        <KpiTile label={t('dpo.unassigned')} value={unassigned} />
-        <KpiTile label={t('dpo.awaitingSystems')} value={awaiting} />
-      </KpiRow>
-
-      <div className="grid gap-[22px] lg:grid-cols-[3fr_2fr]">
-        <GlassCard>
-          <h2 className="mb-3 font-display text-xl">{t('dpo.dueSoon')}</h2>
+      <Title title={tr('Grievance Officer dashboard', 'शिकायत अधिकारी डैशबोर्ड')} sub={tr('DSR requests, consent changes and dispute resolution', 'DSR अनुरोध, सहमति बदलाव और विवाद समाधान')} />
+      <Stats>
+        <Stat icon={Inbox} label={tr('Open tickets', 'खुले टिकट')} value={open.length} hint={tr('All types', 'सभी प्रकार')} />
+        <Stat icon={UserCheck} label={tr('Assigned to me', 'मुझे सौंपे गए')} value={open.filter((r) => r.assignee === OFFICER).length} hint={OFFICER} />
+        <Stat icon={UserX} label={tr('Unassigned', 'बिना सौंपे')} value={open.filter((r) => !r.assignee).length} hint={tr('Pick these up', 'इन्हें उठाएँ')} />
+        <Stat icon={AlertTriangle} alert={overdue > 0} label={tr('SLA breached', 'SLA पार')} value={overdue} hint={tr('Past the due date', 'नियत तारीख पार')} />
+      </Stats>
+      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <Panel title={tr('Due soonest', 'सबसे पहले देय')}>
           <ul className="divide-y divide-[var(--line)]">
             {dueSoon.map((r) => (
               <li key={r.id}>
                 <Link href={`/app/dpo/requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm hover:text-accent">
                   <span className="font-semibold">{r.code}</span>
-                  <span className="text-text-2">{t(`requestType.${r.type}`)}</span>
-                  <StatusBadge status={r.status} />
-                  <SlaCountdown dueAt={r.dueAt} receivedAt={r.receivedAt} />
+                  <span className="text-text-2">{dsr(r.type)}</span>
+                  <DsrStatusPill r={r} />
+                  <Sla r={r} />
                 </Link>
               </li>
             ))}
           </ul>
-        </GlassCard>
-        <GlassCard>
-          <h2 className="mb-3 font-display text-xl">{t('dpo.recentWithdrawals')}</h2>
+        </Panel>
+        <Panel title={tr('Open by request type', 'प्रकार अनुसार खुले')}>
           <ul className="divide-y divide-[var(--line)] text-sm">
-            {withdrawals.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-2 py-3">
-                <span>
-                  {e.principalName} · <span className="text-text-2">{e.purpose}</span>
-                </span>
-                <span className="text-xs text-muted">{formatDateTime(e.createdAt, locale)}</span>
+            {(Object.keys(DSR) as DsrType[]).map((type) => (
+              <li key={type} className="flex justify-between gap-3 py-3">
+                <Link href={`/app/dpo/requests?type=${type}`} className="hover:text-accent">
+                  {dsr(type)} <span className="text-xs text-muted">§{DSR[type].section}</span>
+                </Link>
+                <span className="font-semibold">{open.filter((r) => r.type === type).length}</span>
               </li>
             ))}
           </ul>
-        </GlassCard>
+        </Panel>
       </div>
     </>
   );

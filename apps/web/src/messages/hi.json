@@ -56,7 +56,7 @@
     "DASHBOARD": "डैशबोर्ड"
   },
   "role": {
-    "SUPER_ADMIN": "प्लेटफ़ॉर्म स्वामी",
+    "SUPER_ADMIN": "डेटा प्रिंसिपल",
     "ADMIN": "प्रशासक",
     "CXO": "सीएक्सओ",
     "GRIEVANCE_OFFICER": "शिकायत अधिकारी"

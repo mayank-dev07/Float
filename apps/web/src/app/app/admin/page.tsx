@@ -1,62 +1,40 @@
 'use client';
 
-import { Check, Circle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { GlassCard, KpiRow, KpiTile, PageHeader } from '@/components/ui/Card';
-import { useApi } from '@/lib/query';
-
-interface Overview {
-  usersByRole: Record<string, number>;
-  activePurposes: number;
-  publishedNotices: { en: number; hi: number };
-  apiKeys: number;
-  webhookHealthPct: number;
-  checklist: Record<string, boolean>;
-}
-
-const STEPS = ['purpose', 'notices', 'systems', 'apiKey', 'webhook', 'embed'] as const;
+import { FileText, History, Languages, Users } from 'lucide-react';
+import { Panel, Stat, Stats, Title } from '@/components/dash/kit';
+import { useFmt } from '@/components/dash/shared';
+import { LANGUAGES, latestPublished, useStore, useTr } from '@/lib/store';
 
 export default function AdminHome() {
-  const t = useTranslations();
-  const { data } = useApi<Overview>('/admin/overview');
+  const tr = useTr();
+  const fmt = useFmt();
+  const s = useStore()!;
+  const system = s.audit.filter((a) => ['SCHEMA', 'ADMIN', 'NOTICE'].includes(a.category));
+  const live = s.purposes.map((p) => latestPublished(s.notices, p.key)).filter(Boolean);
+  const langs = new Set(live.flatMap((n) => Object.keys(n.text)));
+  const drafts = s.notices.filter((n) => n.status === 'DRAFT').length;
+
   return (
     <>
-      <PageHeader eyebrow={t('admin.eyebrow')} title={t('admin.title')} />
-      <p className="text-sm text-muted">{t('admin.note')}</p>
-      <KpiRow>
-        <KpiTile highlight label={t('admin.activePurposes')} value={data?.activePurposes ?? '…'} />
-        <KpiTile label={t('admin.publishedEn')} value={data?.publishedNotices.en ?? '…'} />
-        <KpiTile label={t('admin.publishedHi')} value={data?.publishedNotices.hi ?? '…'} />
-        <KpiTile label={t('admin.apiKeys')} value={data?.apiKeys ?? '…'} />
-        <KpiTile label={t('admin.webhookHealth')} value={data ? `${data.webhookHealthPct}%` : '…'} progress={data?.webhookHealthPct} />
-      </KpiRow>
-      <div className="grid gap-[22px] lg:grid-cols-2">
-        <GlassCard>
-          <h2 className="mb-3 font-display text-xl">{t('admin.usersByRole')}</h2>
-          <ul className="divide-y divide-[var(--line)] text-sm">
-            {Object.entries(data?.usersByRole ?? {}).map(([role, n]) => (
-              <li key={role} className="flex justify-between py-3">
-                <span>{t(`role.${role}`)}</span>
-                <span className="font-semibold">{n}</span>
-              </li>
-            ))}
-          </ul>
-        </GlassCard>
-        <GlassCard>
-          <h2 className="mb-3 font-display text-xl">{t('admin.checklist')}</h2>
-          <ul className="space-y-3 text-sm">
-            {STEPS.map((s) => {
-              const done = data?.checklist[s];
-              return (
-                <li key={s} className="flex items-center gap-3">
-                  {done ? <Check className="h-4 w-4 text-accent" aria-label="done" /> : <Circle className="h-4 w-4 text-muted" aria-label="todo" />}
-                  <span className={done ? 'text-text-2' : ''}>{t(`admin.step_${s}`)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </GlassCard>
-      </div>
+      <Title title={tr('Admin dashboard', 'प्रशासक डैशबोर्ड')} sub={tr('System configuration, access, notices and audit integrity', 'सिस्टम विन्यास, पहुँच, सूचनाएँ और ऑडिट')} />
+      <Stats>
+        <Stat icon={Users} label={tr('Active personnel', 'सक्रिय कर्मी')} value={s.users.filter((u) => u.active).length} hint={tr(`${s.users.length} accounts in total`, `कुल ${s.users.length} खाते`)} />
+        <Stat icon={FileText} label={tr('Live notices', 'प्रकाशित सूचनाएँ')} value={live.length} hint={tr(`${drafts} drafts pending`, `${drafts} प्रारूप लंबित`)} />
+        <Stat icon={Languages} label={tr('Languages live', 'उपलब्ध भाषाएँ')} value={langs.size} hint={tr(`of ${LANGUAGES.length} (English + 22 scheduled)`, `${LANGUAGES.length} में से (अंग्रेज़ी + 22)`)} />
+        <Stat icon={History} label={tr('Audit events', 'ऑडिट घटनाएँ')} value={system.length} hint={tr('Schema, admin and notice changes', 'स्कीमा, प्रशासन और सूचना बदलाव')} />
+      </Stats>
+      <Panel title={tr('Recent activity', 'हाल की गतिविधि')}>
+        <ul className="divide-y divide-[var(--line)] text-sm">
+          {system.slice(0, 8).map((a) => (
+            <li key={a.id} className="flex flex-wrap justify-between gap-2 py-3">
+              <span>
+                <span className="font-semibold">{a.actor}</span> · {a.event}
+              </span>
+              <span className="text-xs text-muted">{fmt.time(a.at)}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
     </>
   );
 }

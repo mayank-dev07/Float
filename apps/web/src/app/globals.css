@@ -182,3 +182,11 @@ html {
   opacity: 1;
   transform: none;
 }
+
+/* Tailwind v4 leaves the arrow cursor on buttons; show the hand on anything clickable. */
+button:not(:disabled),
+select:not(:disabled),
+[role='button'],
+input[type='checkbox']:not(:disabled) {
+  cursor: pointer;
+}

@@ -56,7 +56,7 @@
     "DASHBOARD": "Dashboard"
   },
   "role": {
-    "SUPER_ADMIN": "Platform owner",
+    "SUPER_ADMIN": "Data Principal",
     "ADMIN": "Admin",
     "CXO": "CXO",
     "GRIEVANCE_OFFICER": "Grievance Officer"

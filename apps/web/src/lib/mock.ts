@@ -10,7 +10,8 @@ const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
 const ahead = (d: number) => new Date(Date.now() + d * DAY).toISOString();
 
 export const DEMO_USERS: Record<string, { name: string; role: Role; tenant: boolean }> = {
-  'super@float.local': { name: 'Platform Owner', role: 'SUPER_ADMIN', tenant: false },
+  // SUPER_ADMIN is the Data Principal portal login.
+  'super@float.local': { name: 'Riya Singh', role: 'SUPER_ADMIN', tenant: true },
   'admin@acme.test': { name: 'Arjun Mehta', role: 'ADMIN', tenant: true },
   'cxo@acme.test': { name: 'Neha Kapoor', role: 'CXO', tenant: true },
   'dpo@acme.test': { name: 'Priya Sharma', role: 'GRIEVANCE_OFFICER', tenant: true },

@@ -1,111 +1,64 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { Donut, SimpleBars, StackedBars, TrendChart } from '@/components/charts/Charts';
-import { BreachCountdown } from '@/components/screens/BreachCountdown';
-import { SlaCountdown, StatusBadge } from '@/components/ui/Badge';
-import { GlassCard, KpiRow, KpiTile, PageHeader, Skeleton } from '@/components/ui/Card';
-import { SegmentedControl } from '@/components/ui/Tabs';
-import { formatNumber } from '@/lib/format';
-import type { MockRequest } from '@/lib/mock';
-import { useApi, type Page } from '@/lib/query';
+import { AlertTriangle, CheckSquare, Percent, Undo2 } from 'lucide-react';
+import Link from 'next/link';
+import { Donut, StackedBars, TrendChart } from '@/components/charts/Charts';
+import { Panel, Stat, Stats, Title } from '@/components/dash/kit';
+import { CHANNEL_NAMES, isOverdue, useStore, useTr, type Channel } from '@/lib/store';
 
-interface Kpis {
-  activeConsents: number; withdrawals: number; requestsReceived: number; requestsClosed: number;
-  requestsPending: number; slaMetPct: number; overdue: number; openBreaches: number; avgCloseDays: number;
-}
-interface Breakdown {
-  consentsByPurpose: { key: string; name: string; granted: number; withdrawn: number }[];
-  requestsByType: { type: string; count: number }[];
-  channels: { name: string; value: number }[];
-}
+const WEEK = 7 * 86_400_000;
 
 export default function CxoOverview() {
-  const t = useTranslations();
-  const locale = useLocale();
-  const [range, setRange] = useState<'30d' | '90d' | '12m'>('30d');
-  const k = useApi<Kpis>(`/reports/kpis?range=${range}`);
-  const trends = useApi<object[]>('/reports/trends?weeks=12');
-  const bd = useApi<Breakdown>('/reports/breakdown');
-  const reqs = useApi<Page<MockRequest>>('/requests');
-  const breaches = useApi<Page<{ id: string; code: string; title: string; boardDueAt: string }>>('/breaches');
+  const tr = useTr();
+  const s = useStore()!;
+  const active = s.consents.filter((c) => c.granted);
+  const withdrawn = s.consents.filter((c) => !c.granted);
+  const optional = s.consents.filter((c) => !s.purposes.find((p) => p.key === c.purposeKey)?.required);
+  const optIn = Math.round((optional.filter((c) => c.granted).length / Math.max(1, optional.length)) * 100);
+  const breached = s.requests.filter(isOverdue).length;
 
-  const n = (v?: number) => (v === undefined ? '…' : formatNumber(v, locale));
-  const overdue = (reqs.data?.data ?? []).filter((r) => !['COMPLETED', 'REJECTED'].includes(r.status) && new Date(r.dueAt) < new Date()).slice(0, 5);
-  const breach = breaches.data?.data[0];
+  const now = Date.now();
+  const trend = Array.from({ length: 12 }, (_, i) => {
+    const end = now - (11 - i) * WEEK;
+    const inWeek = (iso: string) => new Date(iso).getTime() > end - WEEK && new Date(iso).getTime() <= end;
+    return {
+      week: `W${i + 1}`,
+      granted: active.filter((c) => inWeek(c.at)).length,
+      withdrawn: withdrawn.filter((c) => inWeek(c.at)).length,
+    };
+  });
+  const byPurpose = s.purposes.map((p) => ({
+    name: p.name,
+    granted: active.filter((c) => c.purposeKey === p.key).length,
+    withdrawn: withdrawn.filter((c) => c.purposeKey === p.key).length,
+  }));
+  const channels = (Object.keys(CHANNEL_NAMES) as Channel[]).map((ch) => ({ name: CHANNEL_NAMES[ch], value: s.consents.filter((c) => c.channel === ch).length }));
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('cxo.eyebrow')}
-        title={t('cxo.title')}
-        actions={
-          <SegmentedControl
-            label={t('range.label')}
-            value={range}
-            onChange={setRange}
-            options={(['30d', '90d', '12m'] as const).map((v) => ({ value: v, label: t(`range.${v}`) }))}
-          />
-        }
-      />
-      <p className="text-sm text-muted">{t('common.readOnly')} · {t('cxo.masked')}</p>
-
-      <KpiRow>
-        <KpiTile highlight label={t('kpi.activeConsents')} value={n(k.data?.activeConsents)} />
-        <KpiTile label={t('kpi.withdrawals')} value={n(k.data?.withdrawals)} />
-        <KpiTile label={t('kpi.requestsReceived')} value={n(k.data?.requestsReceived)} />
-        <KpiTile label={t('kpi.requestsClosed')} value={n(k.data?.requestsClosed)} />
-        <KpiTile label={t('kpi.requestsPending')} value={n(k.data?.requestsPending)} />
-        <KpiTile label={t('kpi.slaMetPct')} value={k.data ? `${k.data.slaMetPct}%` : '…'} progress={k.data?.slaMetPct} />
-        <KpiTile label={t('kpi.overdue')} value={n(k.data?.overdue)} />
-        <KpiTile label={t('kpi.openBreaches')} value={n(k.data?.openBreaches)} />
-      </KpiRow>
-
-      <div className="grid gap-[22px] lg:grid-cols-2">
-        <GlassCard>
-          <h2 className="mb-4 font-display text-xl">{t('cxo.weekly')}</h2>
-          {trends.data ? <TrendChart data={trends.data} aKey="received" bKey="closed" aLabel={t('cxo.received')} bLabel={t('cxo.closed')} /> : <Skeleton className="h-64" />}
-        </GlassCard>
-        <GlassCard>
-          <h2 className="mb-4 font-display text-xl">{t('cxo.byPurpose')}</h2>
-          {bd.data ? <StackedBars data={bd.data.consentsByPurpose} xKey="name" aKey="granted" bKey="withdrawn" aLabel={t('cxo.granted')} bLabel={t('cxo.withdrawn')} /> : <Skeleton className="h-64" />}
-        </GlassCard>
-        <GlassCard>
-          <h2 className="mb-4 font-display text-xl">{t('cxo.byType')}</h2>
-          {bd.data ? <SimpleBars data={bd.data.requestsByType.map((r) => ({ ...r, label: t(`requestType.${r.type}`) }))} xKey="label" yKey="count" /> : <Skeleton className="h-64" />}
-        </GlassCard>
-        <GlassCard>
-          <h2 className="mb-4 font-display text-xl">{t('cxo.channels')}</h2>
-          {bd.data ? <Donut data={bd.data.channels.map((c) => ({ name: t(`channel.${c.name}`), value: c.value }))} /> : <Skeleton className="h-64" />}
-        </GlassCard>
+      <Title title={tr('Executive dashboard', 'कार्यकारी डैशबोर्ड')} sub={tr('Real-time compliance governance, risk and reporting', 'रियल-टाइम अनुपालन, जोखिम और रिपोर्टिंग')} />
+      <Stats>
+        <Stat icon={CheckSquare} label={tr('Active consents', 'सक्रिय सहमतियाँ')} value={active.length} hint={tr('Across all purposes', 'सभी उद्देश्यों में')} />
+        <Stat icon={Percent} label={tr('Opt-in rate', 'सहमति दर')} value={`${optIn}%`} hint={tr('Optional purposes', 'वैकल्पिक उद्देश्य')} />
+        <Stat icon={Undo2} label={tr('Withdrawals', 'वापसी')} value={withdrawn.length} hint={tr('Currently withdrawn', 'अभी वापस ली गई')} />
+        <Stat icon={AlertTriangle} alert={breached > 0} label={tr('SLA breaches', 'SLA उल्लंघन')} value={breached} hint={tr('Open past the due date', 'नियत तारीख के बाद खुले')} />
+      </Stats>
+      {breached > 0 && (
+        <Link href="/app/cxo/requests" className="rounded-2xl border border-[var(--danger)] p-4 text-sm font-semibold text-[var(--danger)]">
+          {tr(`${breached} requests are past their timeline. Open the SLA tracker →`, `${breached} अनुरोध समय-सीमा पार कर चुके हैं। SLA ट्रैकर खोलें →`)}
+        </Link>
+      )}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title={tr('Consents vs withdrawals (12 weeks)', 'सहमति बनाम वापसी (12 सप्ताह)')}>
+          <TrendChart data={trend} aKey="granted" bKey="withdrawn" aLabel={tr('Granted', 'दी गई')} bLabel={tr('Withdrawn', 'वापस')} />
+        </Panel>
+        <Panel title={tr('Channel breakdown', 'चैनल विभाजन')}>
+          <Donut data={channels} />
+        </Panel>
       </div>
-
-      <div className="grid gap-[22px] lg:grid-cols-[2fr_1fr]">
-        <GlassCard>
-          <h2 className="mb-3 font-display text-xl">{t('cxo.overdueTable')}</h2>
-          <ul className="divide-y divide-[var(--line)]">
-            {overdue.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                <span className="font-semibold">{r.code}</span>
-                <span className="text-text-2">{t(`requestType.${r.type}`)}</span>
-                <StatusBadge status={r.status} />
-                <SlaCountdown dueAt={r.dueAt} receivedAt={r.receivedAt} />
-              </li>
-            ))}
-          </ul>
-        </GlassCard>
-        <GlassCard className="border-[var(--accent-line)]">
-          <h2 className="font-display text-xl">{t('cxo.breachCard')}</h2>
-          {breach && (
-            <div className="mt-3 space-y-2">
-              <p className="text-sm text-text-2">{breach.title}</p>
-              <p className="text-xs text-muted">{t('cxo.boardIn')}</p>
-              <BreachCountdown dueAt={breach.boardDueAt} large />
-            </div>
-          )}
-        </GlassCard>
-      </div>
+      <Panel title={tr('Consents by purpose', 'उद्देश्य अनुसार सहमति')}>
+        <StackedBars data={byPurpose} xKey="name" aKey="granted" bKey="withdrawn" aLabel={tr('Granted', 'दी गई')} bLabel={tr('Withdrawn', 'वापस')} />
+      </Panel>
     </>
   );
 }

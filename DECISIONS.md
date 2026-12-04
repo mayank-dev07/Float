@@ -10,3 +10,4 @@ Choices made beyond (or differing from) PLAN.md.
 - **DataTable** uses a small in-house sortable table rather than TanStack Table for now.
 - **Demo logins:** only the four internal seed users; `dpo2@acme.test` and `admin@zenith.test` come with the real seed.
 - Audit chain hashing lives in `AuditService.computeHash` as a static so tests and `verify` share it.
+- **Role dashboards (demo).** `SUPER_ADMIN` is used as the Data Principal portal (user decision); the tenants page is no longer in the sidebar. Dashboards read and write `src/lib/store.ts` (dummy data in localStorage), not the API, so they need rewiring when the backend exists.

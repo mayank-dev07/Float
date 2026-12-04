@@ -11,10 +11,7 @@ import { Eyebrow, GlassCard } from '@/components/ui/Card';
 import { Field, Input } from '@/components/ui/Form';
 import { LanguageSwitch } from '@/components/ui/LanguageSwitch';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { DEMO_PASSWORD, login } from '@/lib/auth';
-import { USE_MOCKS } from '@/lib/api';
-
-const DEMOS = ['super@float.local', 'admin@acme.test', 'cxo@acme.test', 'dpo@acme.test'];
+import { login } from '@/lib/auth';
 
 export default function LoginPage() {
   const t = useTranslations('auth');
@@ -70,28 +67,6 @@ export default function LoginPage() {
             </Button>
           </form>
         </GlassCard>
-
-        {process.env.NODE_ENV !== 'production' && (
-          <GlassCard className="space-y-3 p-5">
-            <p className="text-xs font-semibold text-text-2">{t('demo')}</p>
-            <div className="flex flex-wrap gap-2">
-              {DEMOS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => {
-                    setEmail(d);
-                    setPassword(DEMO_PASSWORD);
-                  }}
-                  className="rounded-full border border-[var(--border)] bg-surface-2 px-3 py-1.5 text-xs hover:bg-[var(--surface-hover)]"
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted">{t('demoHint')}{USE_MOCKS ? ' · mock mode' : ''}</p>
-          </GlassCard>
-        )}
 
         <p className="text-center text-sm">
           <Link href="/" className="text-text-2 hover:text-accent">

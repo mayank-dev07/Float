@@ -1,0 +1,8 @@
+Float - demo logins
+
+Password (same for all): Float@2027
+
+Data Principal portal    super@float.local
+Admin                    admin@acme.test
+CXO                      cxo@acme.test
+Grievance Officer / DPO  dpo@acme.test

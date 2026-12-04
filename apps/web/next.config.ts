@@ -14,6 +14,7 @@ const csp = [
 ].join('; ');
 
 const config: NextConfig = {
+  devIndicators: false,
   transpilePackages: ['@float/shared'],
   async headers() {
     return [{ source: '/:path*', headers: [{ key: 'Content-Security-Policy', value: csp }] }];
